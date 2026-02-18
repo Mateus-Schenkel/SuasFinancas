@@ -6,15 +6,15 @@ from decimal import Decimal
 
 # Tipo da transação
 class TransactionType(str, Enum):
-    income = "Entrada"
-    expense = "Saída"
+    income = "income"
+    expense = "expense"
 
 # Frequência
 class RecurrenceFrequency(str, Enum):
-    daily = "Dária"
-    weekly = "Semanal"
-    monthly = "Mensal"
-    yearly = "Anual"
+    daily = "daily"
+    weekly = "weekly"
+    monthly = "monthly"
+    yearly = "yearly"
 
 # Base
 class RecurringTransactionBase(BaseModel):

@@ -1,6 +1,6 @@
 from database import Base
-from sqlalchemy import (Column, Date, DateTime, ForeignKey, Index, Integer,
-                        Numeric, String, UniqueConstraint)
+from sqlalchemy import (Column, DateTime, Integer,
+                        String)
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 

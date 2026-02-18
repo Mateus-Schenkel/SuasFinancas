@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from backend.database import get_db
 from backend.models import UsersModel
-from backend.services.user_service import SECRET_KEY, ALGORITHM
+from backend.services.auth_service import SECRET_KEY, ALGORITHM
 
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
@@ -30,7 +30,9 @@ def get_current_user(
     except JWTError:
         raise credentials_exception
 
-    user = db.query(UsersModel).filter(UsersModel.id == int(user_id)).first()
+    user = db.query(UsersModel).filter(
+        UsersModel.id == int(user_id)
+    ).first()
 
     if user is None:
         raise credentials_exception

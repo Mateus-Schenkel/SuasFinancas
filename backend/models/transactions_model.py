@@ -21,7 +21,6 @@ class TransactionsModel(Base):
     created_at = Column(DateTime(timezone=True), default=func.now())
 
     user = relationship("UsersModel", back_populates="transactions")
-    account = relationship("AccountsModel")
     category = relationship("CategoriesModel")
     goal = relationship("FinancialGoalsModel")
     account = relationship("AccountsModel", back_populates="transactions")

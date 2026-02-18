@@ -1,5 +1,8 @@
 fastapi
-uvicorn
+uvicorn[standard]
 SQLAlchemy
 email-validator
-psycopg2-binary
+psycopg[binary]
+python-jose[cryptography]
+passlib[bcrypt]
+python-dotenv

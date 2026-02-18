@@ -13,6 +13,11 @@ isort = "^7.0.0"
 fastapi = "^0.129.0"
 python-jose = {extras = ["cryptography"], version = "^3.5.0"}
 passlib = {extras = ["bcrypt"], version = "^1.7.4"}
+sqlalchemy = "^2.0.46"
+psycopg = {extras = ["binary"], version = "^3.3.2"}
+uvicorn = {version = "^0.41.0", extras = ["standard"]}
+email-validator = "^2.3.0"
+python-dotenv = "^1.2.1"
 
 
 [build-system]
