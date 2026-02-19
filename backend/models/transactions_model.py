@@ -1,4 +1,4 @@
-from database import Base
+from backend.database import Base
 from sqlalchemy import (Column, DateTime, ForeignKey, Index, Integer,
                         Numeric, Date, String)
 from sqlalchemy.orm import relationship
@@ -9,11 +9,17 @@ class TransactionsModel(Base):
 
     id = Column(Integer, primary_key=True)
     user_id = Column(
-        Integer, ForeignKey("users.id"), nullable=False, ondelete="CASCADE"
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False,
     )
-    account_id = Column(Integer, ForeignKey("accounts.id"), nullable=False)
-    category_id = Column(Integer, ForeignKey("categories.id"), nullable=False)
-    goal_id = Column(Integer, ForeignKey("financial_goals.id"), nullable=True)
+    account_id = Column(
+        Integer, ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False,
+    )
+    category_id = Column(
+        Integer, ForeignKey("categories.id", ondelete="CASCADE"), nullable=False,
+    )
+    goal_id = Column(
+        Integer, ForeignKey("financial_goals.id", ondelete="SET NULL"), nullable=True,
+    )
     type = Column(String, nullable=False)
     amount = Column(Numeric(12, 2), nullable=False)
     description = Column(String)
@@ -23,7 +29,7 @@ class TransactionsModel(Base):
     user = relationship("UsersModel", back_populates="transactions")
     category = relationship("CategoriesModel")
     goal = relationship("FinancialGoalsModel")
-    account = relationship("AccountsModel", back_populates="transactions")
+    account = relationship("AccountModel", back_populates="transactions")
     
     __table_args__ = (
         Index("ix_transactions_user_date", "user_id", "transaction_date"),

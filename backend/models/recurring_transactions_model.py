@@ -1,4 +1,4 @@
-from database import Base
+from backend.database import Base
 from sqlalchemy import (Column, Date, DateTime, ForeignKey, Integer,
                         Numeric, String, Boolean)
 from sqlalchemy.sql import func
@@ -9,11 +9,17 @@ class RecurringTransactionsModel(Base):
 
     id = Column(Integer, primary_key=True)
     user_id = Column(
-        Integer, ForeignKey("users.id"), ondelete="CASCADE", nullable=False
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False,
     )
-    account_id = Column(Integer, ForeignKey("accounts.id"), nullable=False)
-    category_id = Column(Integer, ForeignKey("categories.id"), nullable=False)
-    goal_id = Column(Integer, ForeignKey("financial_goals.id"), nullable=True)
+    account_id = Column(
+        Integer, ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False,
+    )
+    category_id = Column(
+        Integer, ForeignKey("categories.id", ondelete="CASCADE"), nullable=False,
+    )
+    goal_id = Column(
+        Integer, ForeignKey("financial_goals.id", ondelete="SET NULL"), nullable=True,
+    )
     type = Column(String, nullable=False)
     amount = Column(Numeric(12, 2), nullable=False)
     description = Column(String)
@@ -24,7 +30,7 @@ class RecurringTransactionsModel(Base):
     last_generated_date = Column(Date)
     created_at = Column(DateTime(timezone=True), default=func.now())
 
-    user = relationship("UsersModel")
-    account = relationship("AccountsModel")
+    user = relationship("UsersModel", back_populates="recurring_transactions")
+    account = relationship("AccountModel")
     category = relationship("CategoriesModel")
     goal = relationship("FinancialGoalsModel")

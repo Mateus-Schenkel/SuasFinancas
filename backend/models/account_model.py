@@ -1,4 +1,4 @@
-from database import Base
+from backend.database import Base
 from sqlalchemy import (Column, DateTime, ForeignKey, Index, Integer,
                         Numeric, String)
 from sqlalchemy.orm import relationship
@@ -9,7 +9,7 @@ class AccountModel(Base):
 
     id = Column(Integer, primary_key=True)
     user_id = Column(
-        Integer, ForeignKey("users.id"), nullable=False, ondelete="CASCADE"
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False,
     )
     name = Column(String, nullable=False)
     type = Column(String, nullable=False)

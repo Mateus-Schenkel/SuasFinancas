@@ -1,4 +1,4 @@
-from database import Base
+from backend.database import Base
 from sqlalchemy import (Column, DateTime, Integer,
                         String)
 from sqlalchemy.orm import relationship
@@ -17,7 +17,7 @@ class UsersModel(Base):
     )
 
     accounts = relationship(
-        "AccountsModel", back_populates="user", cascade="all, delete-orphan"
+        "AccountModel", back_populates="user", cascade="all, delete-orphan"
     )
     transactions = relationship(
         "TransactionsModel", back_populates="user", cascade="all, delete-orphan"
@@ -25,11 +25,10 @@ class UsersModel(Base):
     categories = relationship(
         "CategoriesModel", back_populates="user", cascade="all, delete-orphan"
     )
+    
     financial_goals = relationship(
         "FinancialGoalsModel", back_populates="user", cascade="all, delete-orphan"
     )
     recurring_transactions = relationship(
-        "RecurringTransactionsModel",
-        back_populates="user",
-        cascade="all, delete-orphan",
+        "RecurringTransactionsModel", back_populates="user", cascade="all, delete-orphan",
     )

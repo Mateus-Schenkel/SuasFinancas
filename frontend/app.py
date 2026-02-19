@@ -1,152 +1,105 @@
-import pandas as pd
+import os
 import requests
 import streamlit as st
 
-st.set_page_config(layout="wide")
-
-st.image("logo.png", width=200)
-
-st.title("Gerenciamento de Produtos")
+API_BASE_URL = os.getenv("API_BASE_URL", "http://localhost:8000")
 
 
-# Função auxiliar para exibir mensagens de erro detalhadas
-def show_response_message(response):
-    if response.status_code == 200:
-        st.success("Operação realizada com sucesso!")
-    else:
-        try:
-            data = response.json()
-            if "detail" in data:
-                # Se o erro for uma lista, extraia as mensagens de cada erro
-                if isinstance(data["detail"], list):
-                    errors = "\n".join([error["msg"] for error in data["detail"]])
-                    st.error(f"Erro: {errors}")
-                else:
-                    # Caso contrário, mostre a mensagem de erro diretamente
-                    st.error(f"Erro: {data['detail']}")
-        except ValueError:
-            st.error("Erro desconhecido. Não foi possível decodificar a resposta.")
+def _safe_json(resp):
+    try:
+        return resp.json()
+    except Exception:
+        return None
 
 
-# Adicionar Produto
-with st.expander("Adicionar um Novo Produto"):
-    with st.form("new_product"):
-        name = st.text_input("Nome do Produto")
-        description = st.text_area("Descrição do Produto")
-        price = st.number_input("Preço", min_value=0.01, format="%f")
-        categoria = st.selectbox(
-            "Categoria",
-            ["Eletrônico", "Eletrodoméstico", "Móveis", "Roupas", "Calçados"],
-        )
-        email_fornecedor = st.text_input("Email do Fornecedor")
-        submit_button = st.form_submit_button("Adicionar Produto")
+def login(email: str, password: str):
+    resp = requests.post(
+        f"{API_BASE_URL}/auth/login",
+        json={"email": email, "password": password},
+        timeout=10,
+    )
+    data = _safe_json(resp)
 
-        if submit_button:
-            response = requests.post(
-                "http://backend:8000/products/",
-                json={
-                    "name": name,
-                    "description": description,
-                    "price": price,
-                    "categoria": categoria,
-                    "email_fornecedor": email_fornecedor,
-                },
-            )
-            show_response_message(response)
-# Visualizar Produtos
-with st.expander("Visualizar Produtos"):
-    if st.button("Exibir Todos os Produtos"):
-        response = requests.get("http://backend:8000/products/")
-        if response.status_code == 200:
-            product = response.json()
-            df = pd.DataFrame(product)
+    if resp.status_code != 200:
+        detail = (data or {}).get("detail") if isinstance(data, dict) else None
+        raise ValueError(detail or resp.text or f"Erro HTTP {resp.status_code}")
 
-            df = df[
-                [
-                    "id",
-                    "name",
-                    "description",
-                    "price",
-                    "categoria",
-                    "email_fornecedor",
-                    "created_at",
-                ]
-            ]
+    return data
 
-            # Exibe o DataFrame sem o índice
-            st.write(df.to_html(index=False), unsafe_allow_html=True)
+
+def register(name: str, email: str, password: str):
+    resp = requests.post(
+        f"{API_BASE_URL}/auth/register",
+        json={"name": name, "email": email, "password": password},
+        timeout=10,
+    )
+    data = _safe_json(resp)
+
+    if resp.status_code not in (200, 201):
+        detail = (data or {}).get("detail") if isinstance(data, dict) else None
+        raise ValueError(detail or resp.text or f"Erro HTTP {resp.status_code}")
+
+    return data
+
+
+def main():
+    st.set_page_config(page_title="SuasFinanças", page_icon="💰", layout="wide")
+
+    if "token" not in st.session_state:
+        st.session_state.token = None
+
+    # Sidebar
+    with st.sidebar:
+        st.title("💰 SuasFinanças")
+        if st.session_state.token:
+            st.success("Logado")
+            if st.button("Sair"):
+                st.session_state.token = None
+                st.rerun()
         else:
-            show_response_message(response)
+            st.info("Faça login para acessar o menu.")
 
-# Obter Detalhes de um Produto
-with st.expander("Obter Detalhes de um Produto"):
-    get_id = st.number_input("ID do Produto", min_value=1, format="%d")
-    if st.button("Buscar Produto"):
-        response = requests.get(f"http://backend:8000/products/{get_id}")
-        if response.status_code == 200:
-            product = response.json()
-            df = pd.DataFrame([product])
+    # Se não logado, mostra login/register
+    if not st.session_state.token:
+        st.header("Acesso")
 
-            df = df[
-                [
-                    "id",
-                    "name",
-                    "description",
-                    "price",
-                    "categoria",
-                    "email_fornecedor",
-                    "created_at",
-                ]
-            ]
+        tab1, tab2 = st.tabs(["Login", "Criar conta"])
 
-            # Exibe o DataFrame sem o índice
-            st.write(df.to_html(index=False), unsafe_allow_html=True)
-        else:
-            show_response_message(response)
+        with tab1:
+            with st.form("login_form"):
+                email = st.text_input("Email")
+                password = st.text_input("Senha", type="password")
+                submitted = st.form_submit_button("Entrar")
 
-# Deletar Produto
-with st.expander("Deletar Produto"):
-    delete_id = st.number_input("ID do Produto para Deletar", min_value=1, format="%d")
-    if st.button("Deletar Produto"):
-        response = requests.delete(f"http://backend:8000/products/{delete_id}")
-        show_response_message(response)
+            if submitted:
+                try:
+                    data = login(email, password)
+                    st.session_state.token = data["access_token"]
+                    st.success("Login realizado!")
+                    st.rerun()
+                except Exception as e:
+                    st.error(str(e))
 
-# Atualizar Produto
-with st.expander("Atualizar Produto"):
-    with st.form("update_product"):
-        update_id = st.number_input("ID do Produto", min_value=1, format="%d")
-        new_name = st.text_input("Novo Nome do Produto")
-        new_description = st.text_area("Nova Descrição do Produto")
-        new_price = st.number_input(
-            "Novo Preço",
-            min_value=0.01,
-            format="%f",
-        )
-        new_categoria = st.selectbox(
-            "Nova Categoria",
-            ["Eletrônico", "Eletrodoméstico", "Móveis", "Roupas", "Calçados"],
-        )
-        new_email = st.text_input("Novo Email do Fornecedor")
+        with tab2:
+            with st.form("register_form"):
+                name = st.text_input("Nome")
+                email = st.text_input("Email", key="reg_email")
+                password = st.text_input("Senha", type="password", key="reg_pass")
+                submitted = st.form_submit_button("Criar conta")
 
-        update_button = st.form_submit_button("Atualizar Produto")
+            if submitted:
+                try:
+                    register(name, email, password)
+                    st.success("Conta criada! Agora faça login.")
+                except Exception as e:
+                    st.error(str(e))
 
-        if update_button:
-            update_data = {}
-            if new_name:
-                update_data["name"] = new_name
-            if new_description:
-                update_data["description"] = new_description
-            if new_price > 0:
-                update_data["price"] = new_price
-            if new_email:
-                update_data["email_fornecedor"] = new_email
-            if new_categoria:
-                update_data["categoria"] = new_categoria
+        st.stop()
 
-            if update_data:
-                response = requests.put(
-                    f"http://backend:8000/products/{update_id}", json=update_data
-                )
-                show_response_message(response)
-            else:
-                st.error("Nenhuma informação fornecida para atualização")
+    # logado: só mostra uma home simples (as pages aparecem no menu automaticamente)
+    st.header("Bem-vindo 👋")
+    st.write("Use o menu à esquerda para acessar Contas, Categorias e Lançamentos.")
+
+
+if __name__ == "__main__":
+    main()

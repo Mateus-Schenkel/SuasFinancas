@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from backend.database import get_db
-from backend.models import AccountsModel, UsersModel
+from backend.models import AccountModel, UsersModel
 from backend.schemas.account_schema import (
     AccountCreate,
     AccountUpdate,
@@ -25,31 +25,6 @@ router = APIRouter(
     prefix="/accounts",
     tags=["Accounts"],
 )
-
-@router.get("/", response_model=List[AccountResponse])
-def read_accounts(
-    db: Session = Depends(get_db),
-    current_user: UsersModel = Depends(get_current_user),
-):
-    accounts = get_accounts_by_user(db, current_user.id)
-
-    response = []
-
-    for account in accounts:
-        current_balance = calculate_account_balance(db, account)
-
-        response.append(
-            AccountResponse(
-                id=account.id,
-                name=account.name,
-                type=account.type,
-                initial_balance=account.initial_balance,
-                current_balance=current_balance,
-                created_at=account.created_at,
-            )
-        )
-
-    return response
 
 @router.get("/", response_model=List[AccountResponse])
 def read_accounts(

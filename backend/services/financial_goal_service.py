@@ -1,6 +1,6 @@
 from decimal import Decimal
 from sqlalchemy import func
-from models import TransactionsModel
+from backend.models import TransactionsModel
 
 def calculate_goal_progress(db, goal):
     total = (
