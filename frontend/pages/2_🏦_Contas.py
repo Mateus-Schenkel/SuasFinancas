@@ -1,7 +1,7 @@
 import streamlit as st
 from decimal import Decimal
 
-from api import api_get, api_post, api_delete, safe_json
+from api import api_get, api_post, api_delete
 
 st.set_page_config(page_title="Contas", page_icon="🏦", layout="wide")
 
@@ -21,32 +21,32 @@ with st.expander("➕ Criar nova conta", expanded=True):
         acc_type = st.selectbox(
             "Tipo",
             ["Conta Corrente", "Poupança", "Cartão de Crédito", "Investimento", "Dinheiro físico"],
+            placeholder=""
         )
     with col3:
         initial_balance = st.number_input("Saldo inicial", min_value=0.0, step=10.0)
 
     if st.button("Criar conta"):
-        payload = {"name": name, "type": acc_type, "initial_balance": str(Decimal(str(initial_balance)))}
-        resp = api_post("/accounts/", payload)
-        data = safe_json(resp)
-
-        if resp.status_code in (200, 201):
+        try:
+            payload = {
+                "name": name,
+                "type": acc_type,
+                "initial_balance": str(Decimal(str(initial_balance))),
+            }
+            api_post("/accounts/", payload)
             st.success("Conta criada!")
             st.rerun()
-        else:
-            st.error((data or {}).get("detail") if isinstance(data, dict) else resp.text)
+        except Exception as e:
+            st.error(str(e))
 
 st.divider()
 
 # Listar contas
-resp = api_get("/accounts/")
-data = safe_json(resp)
-
-if resp.status_code != 200:
-    st.error((data or {}).get("detail") if isinstance(data, dict) else resp.text)
+try:
+    accounts = api_get("/accounts/") or []
+except Exception as e:
+    st.error(str(e))
     st.stop()
-
-accounts = data or []
 
 st.subheader("📋 Suas contas")
 
@@ -63,10 +63,9 @@ for acc in accounts:
         col3.write(f"Saldo atual: **R$ {acc.get('current_balance', 0)}**")
 
         if col4.button("🗑️", key=f"del_{acc['id']}"):
-            r = api_delete(f"/accounts/{acc['id']}")
-            if r.status_code == 204:
+            try:
+                api_delete(f"/accounts/{acc['id']}")
                 st.success("Conta removida.")
                 st.rerun()
-            else:
-                d = safe_json(r)
-                st.error((d or {}).get("detail") if isinstance(d, dict) else r.text)
+            except Exception as e:
+                st.error(str(e))

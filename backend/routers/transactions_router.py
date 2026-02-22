@@ -116,8 +116,8 @@ def update_existing_transaction(
         )
 
     updated_transaction = update_transaction(
-        db, transaction, transaction_data
-    )
+    db, transaction, transaction_data, current_user.id
+)
 
     return TransactionResponse(
         id=updated_transaction.id,

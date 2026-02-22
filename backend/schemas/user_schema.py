@@ -1,12 +1,30 @@
 from datetime import datetime
 from typing import Optional
+import re
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
 
-def _validate_password_72_bytes(password: str) -> str:
+SPECIAL_CHARS_REGEX = r"[!@#$%^&*(),.?\":{}|<>]"
+
+
+def validate_password_rules(password: str) -> str:
+    # bcrypt limit
     if len(password.encode("utf-8")) > 72:
         raise ValueError("Senha muito longa (máximo 72 bytes).")
+
+    if len(password) < 6:
+        raise ValueError("A senha deve ter pelo menos 6 caracteres.")
+
+    if not re.search(r"[A-Z]", password):
+        raise ValueError("A senha deve conter pelo menos 1 letra maiúscula.")
+
+    if not re.search(r"[0-9]", password):
+        raise ValueError("A senha deve conter pelo menos 1 número.")
+
+    if not re.search(SPECIAL_CHARS_REGEX, password):
+        raise ValueError("A senha deve conter pelo menos 1 caractere especial.")
+
     return password
 
 
@@ -18,37 +36,45 @@ class UserBase(BaseModel):
 
 # Create (registro)
 class UserCreate(UserBase):
-    password: str = Field(..., min_length=6, max_length=72)
+    password: str = Field(...)
 
     @field_validator("password")
     @classmethod
     def validate_password(cls, v: str) -> str:
-        return _validate_password_72_bytes(v)
+        return validate_password_rules(v)
 
 
 # Login
 class UserLogin(BaseModel):
     email: EmailStr
-    password: str = Field(..., min_length=6, max_length=72)
+    password: str = Field(...)
 
     @field_validator("password")
     @classmethod
     def validate_password(cls, v: str) -> str:
-        return _validate_password_72_bytes(v)
+        # se você quiser exigir as regras fortes também no login:
+        return validate_password_rules(v)
+
+        # se você NÃO quiser exigir no login (só no cadastro), use:
+        # if len(v.encode("utf-8")) > 72:
+        #     raise ValueError("Senha muito longa (máximo 72 bytes).")
+        # if len(v) < 6:
+        #     raise ValueError("A senha deve ter pelo menos 6 caracteres.")
+        # return v
 
 
 # Update
 class UserUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=3, max_length=100)
     email: Optional[EmailStr] = None
-    password: Optional[str] = Field(None, min_length=6, max_length=72)
+    password: Optional[str] = Field(None)
 
     @field_validator("password")
     @classmethod
     def validate_password(cls, v: Optional[str]) -> Optional[str]:
         if v is None:
             return v
-        return _validate_password_72_bytes(v)
+        return validate_password_rules(v)
 
 
 # Response (NUNCA retorna senha)

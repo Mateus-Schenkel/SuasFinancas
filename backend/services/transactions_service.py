@@ -49,22 +49,17 @@ def create_transaction(db: Session, user_id: int, transaction_data):
             detail="Category not found",
         )
 
-    if category.type != transaction_data.type:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Transaction type does not match category type",
-        )
+    tx_type = category.type  # <-- automático pela categoria
 
     amount = Decimal(transaction_data.amount)
-
-    if transaction_data.type == "expense":
+    if tx_type == "expense":
         amount = -amount
 
     transaction = TransactionsModel(
         user_id=user_id,
         account_id=transaction_data.account_id,
         category_id=transaction_data.category_id,
-        type=transaction_data.type,
+        type=tx_type,  # <-- seta aqui
         amount=amount,
         transaction_date=transaction_data.transaction_date,
         description=transaction_data.description,
@@ -76,19 +71,51 @@ def create_transaction(db: Session, user_id: int, transaction_data):
 
     return transaction
 
-def update_transaction(db: Session, transaction, update_data):
-    for field, value in update_data.model_dump(exclude_unset=True).items():
-        if field == "amount" and value is not None:
-            value = Decimal(value)
+def update_transaction(db: Session, transaction, update_data, user_id: int):
+    data = update_data.model_dump(exclude_unset=True)
 
-            if transaction.type == "expense":
-                value = -value
+    # Se trocar account_id, valida ownership
+    if "account_id" in data and data["account_id"] is not None:
+        account = db.query(AccountModel).filter(
+            AccountModel.id == data["account_id"],
+            AccountModel.user_id == user_id,
+        ).first()
+        if not account:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Account not found",
+            )
+        transaction.account_id = data["account_id"]
 
-        setattr(transaction, field, value)
+    # Se trocar category_id, valida ownership e recalcula type
+    if "category_id" in data and data["category_id"] is not None:
+        category = db.query(CategoriesModel).filter(
+            CategoriesModel.id == data["category_id"],
+            CategoriesModel.user_id == user_id,
+        ).first()
+        if not category:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Category not found",
+            )
+        transaction.category_id = data["category_id"]
+        transaction.type = category.type  # <-- automático
+
+    # Amount: sempre armazena com sinal coerente com transaction.type
+    if "amount" in data and data["amount"] is not None:
+        value = Decimal(data["amount"])
+        if transaction.type == "expense":
+            value = -value
+        transaction.amount = value
+
+    if "transaction_date" in data and data["transaction_date"] is not None:
+        transaction.transaction_date = data["transaction_date"]
+
+    if "description" in data:
+        transaction.description = data["description"]
 
     db.commit()
     db.refresh(transaction)
-
     return transaction
 
 def delete_transaction(db: Session, transaction):

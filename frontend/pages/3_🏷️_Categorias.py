@@ -1,7 +1,10 @@
 import streamlit as st
-from api import api_get, api_post, api_delete, safe_json
+from api import api_get, api_post, api_delete
 
 st.set_page_config(page_title="Categorias", page_icon="🏷️", layout="wide")
+
+TYPE_LABEL = {"income": "Entrada", "expense": "Saída"}
+LABEL_TYPE = {"Entrada": "income", "Saída": "expense"}
 
 if not st.session_state.get("token"):
     st.warning("Você precisa estar logado.")
@@ -14,28 +17,24 @@ with st.expander("➕ Criar categoria", expanded=True):
     with col1:
         name = st.text_input("Nome", placeholder="Ex: Salário, Aluguel, Mercado...")
     with col2:
-        cat_type = st.selectbox("Tipo", ["income", "expense"])
+        tipo_label = st.selectbox("Tipo", ["Entrada", "Saída"])
 
     if st.button("Criar categoria"):
-        resp = api_post("/categories/", {"name": name, "type": cat_type})
-        data = safe_json(resp)
-
-        if resp.status_code in (200, 201):
+        try:
+            cat_type = LABEL_TYPE[tipo_label]  # envia income/expense
+            api_post("/categories/", {"name": name, "type": cat_type})
             st.success("Categoria criada!")
             st.rerun()
-        else:
-            st.error((data or {}).get("detail") if isinstance(data, dict) else resp.text)
+        except Exception as e:
+            st.error(str(e))
 
 st.divider()
 
-resp = api_get("/categories/")
-data = safe_json(resp)
-
-if resp.status_code != 200:
-    st.error((data or {}).get("detail") if isinstance(data, dict) else resp.text)
+try:
+    categories = api_get("/categories/") or []
+except Exception as e:
+    st.error(str(e))
     st.stop()
-
-categories = data or []
 
 st.subheader("📋 Suas categorias")
 
@@ -47,12 +46,12 @@ for c in categories:
     with st.container(border=True):
         col1, col2, col3 = st.columns([4, 2, 1])
         col1.write(f"**{c['name']}**")
-        col2.write(f"Tipo: {c['type']}")
+        col2.write(f"Tipo: {TYPE_LABEL.get(c.get('type'), c.get('type'))}")
+
         if col3.button("🗑️", key=f"del_cat_{c['id']}"):
-            r = api_delete(f"/categories/{c['id']}")
-            if r.status_code == 204:
+            try:
+                api_delete(f"/categories/{c['id']}")
                 st.success("Categoria removida.")
                 st.rerun()
-            else:
-                d = safe_json(r)
-                st.error((d or {}).get("detail") if isinstance(d, dict) else r.text)
+            except Exception as e:
+                st.error(str(e))

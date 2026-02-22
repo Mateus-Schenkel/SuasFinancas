@@ -28,6 +28,10 @@ services:
       - ./backend:/app/backend
     environment:
       DATABASE_URL: postgresql+psycopg://user:password@postgres:5432/mydatabase
+      SMTP_HOST: mailhog
+      SMTP_PORT: 1025
+      EMAIL_FROM: no-reply@suasfinancas.local
+      PUBLIC_BACKEND_URL: http://localhost:8000
     ports:
       - "8000:8000"
     depends_on:
@@ -48,6 +52,14 @@ services:
       - "8501:8501"
     depends_on:
       - backend
+    networks:
+      - mynetwork
+
+  mailhog:
+    image: mailhog/mailhog:latest
+    ports:
+      - "8025:8025"   # UI no navegador
+      - "1025:1025"   # SMTP
     networks:
       - mynetwork
 

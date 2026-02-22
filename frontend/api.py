@@ -5,94 +5,112 @@ import streamlit as st
 API_BASE_URL = os.getenv("API_BASE_URL", "http://localhost:8000")
 
 
-def login(email: str, password: str):
-    url = f"{API_BASE_URL}/auth/login"
+def safe_json(resp: requests.Response):
+    try:
+        return resp.json()
+    except Exception:
+        return None
+
+
+def _raise_api_error(resp: requests.Response, data):
+    """
+    Suporta:
+      - {"detail": "mensagem"}
+      - {"detail": [{"msg": "..."} , ...]}
+    """
+    if isinstance(data, dict) and "detail" in data:
+        detail = data["detail"]
+
+        if isinstance(detail, list) and len(detail) > 0:
+            first = detail[0]
+            if isinstance(first, dict):
+                return ValueError(first.get("msg", "Erro de validação."))
+            return ValueError("Erro de validação.")
+
+        if isinstance(detail, str):
+            return ValueError(detail)
+
+    return ValueError(resp.text or f"Erro HTTP {resp.status_code}")
+
+
+def _auth_headers():
+    token = st.session_state.get("token")
+    if not token:
+        return {}
+    return {"Authorization": f"Bearer {token}"}
+
+
+def api_get(path: str, params: dict | None = None, timeout: int = 10):
+    resp = requests.get(
+        f"{API_BASE_URL}{path}",
+        params=params,
+        headers=_auth_headers(),
+        timeout=timeout,
+    )
+    data = safe_json(resp)
+    if resp.status_code >= 400:
+        raise _raise_api_error(resp, data)
+    return data
+
+
+def api_post(path: str, payload: dict | None = None, timeout: int = 10):
     resp = requests.post(
-        url,
+        f"{API_BASE_URL}{path}",
+        json=payload,
+        headers=_auth_headers(),
+        timeout=timeout,
+    )
+    data = safe_json(resp)
+    if resp.status_code >= 400:
+        raise _raise_api_error(resp, data)
+    return data
+
+
+def api_put(path: str, payload: dict | None = None, timeout: int = 10):
+    resp = requests.put(
+        f"{API_BASE_URL}{path}",
+        json=payload,
+        headers=_auth_headers(),
+        timeout=timeout,
+    )
+    data = safe_json(resp)
+    if resp.status_code >= 400:
+        raise _raise_api_error(resp, data)
+    return data
+
+
+def api_delete(path: str, timeout: int = 10):
+    resp = requests.delete(
+        f"{API_BASE_URL}{path}",
+        headers=_auth_headers(),
+        timeout=timeout,
+    )
+    if resp.status_code in (200, 202, 204):
+        return None
+    data = safe_json(resp)
+    raise _raise_api_error(resp, data)
+
+
+def login(email: str, password: str):
+    # pode usar api_post, mas mantive explícito
+    resp = requests.post(
+        f"{API_BASE_URL}/auth/login",
         json={"email": email, "password": password},
         timeout=10,
     )
-
-    try:
-        data = resp.json()
-    except Exception:
-        data = None
-
+    data = safe_json(resp)
     if resp.status_code != 200:
-        detail = (data or {}).get("detail") if isinstance(data, dict) else None
-        raise ValueError(detail or resp.text or f"Erro HTTP {resp.status_code}")
-
+        raise _raise_api_error(resp, data)
     return data
 
+
 def register(name: str, email: str, password: str):
-    url = f"{API_BASE_URL}/auth/register"
     resp = requests.post(
-        url,
+        f"{API_BASE_URL}/auth/register",
         json={"name": name, "email": email, "password": password},
         timeout=10,
     )
-
-    # tenta ler JSON, mas não quebra se não for JSON
-    try:
-        data = resp.json()
-    except Exception:
-        data = None
-
+    data = safe_json(resp)
     if resp.status_code not in (200, 201):
-        detail = (data or {}).get("detail") if isinstance(data, dict) else None
-        raise ValueError(detail or resp.text or f"Erro HTTP {resp.status_code}")
-
+        raise _raise_api_error(resp, data)
     return data
-
-
-def main():
-    st.set_page_config(page_title="SuasFinanças", page_icon="💰")
-
-    if "token" not in st.session_state:
-        st.session_state.token = None
-
-    if st.session_state.token:
-        st.success("Você está logado!")
-        if st.button("Sair"):
-            st.session_state.token = None
-            st.rerun()
-        return
-
-    st.title("💰 SuasFinanças")
-
-    tab1, tab2 = st.tabs(["Login", "Criar Conta"])
-
-    # LOGIN
-    with tab1:
-        with st.form("login_form"):
-            email = st.text_input("Email")
-            password = st.text_input("Senha", type="password")
-            submitted = st.form_submit_button("Entrar")
-
-            if submitted:
-                try:
-                    data = login(email, password)
-                    st.session_state.token = data["access_token"]
-                    st.success("Login realizado com sucesso!")
-                    st.rerun()
-                except ValueError as e:
-                    st.error(str(e))
-
-    # REGISTER
-    with tab2:
-        with st.form("register_form"):
-            name = st.text_input("Nome")
-            email = st.text_input("Email", key="register_email")
-            password = st.text_input("Senha", type="password", key="register_password")
-            submitted = st.form_submit_button("Criar Conta")
-
-            if submitted:
-                try:
-                    register(name, email, password)
-                    st.success("Conta criada! Agora faça login.")
-                except ValueError as e:
-                    st.error(str(e))
-
-
-if __name__ == "__main__":
-    main()
