@@ -31,6 +31,7 @@ class TransactionResponse(BaseModel):
     category_name: str
     type: TransactionType
     amount: Decimal
+    running_balance: Decimal
     transaction_date: date
     description: Optional[str]
     created_at: datetime

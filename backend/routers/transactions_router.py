@@ -39,6 +39,7 @@ def read_transactions(
             category_name=t.category.name,
             type=t.type,
             amount=abs(t.amount),
+            running_balance=t.running_balance, # alterei aqui
             transaction_date=t.transaction_date,
             description=t.description,
             created_at=t.created_at,
@@ -68,6 +69,7 @@ def read_transaction(
         category_name=transaction.category.name,
         type=transaction.type,
         amount=abs(transaction.amount),
+        running_balance=transaction.running_balance, # alterei aqui
         transaction_date=transaction.transaction_date,
         description=transaction.description,
         created_at=transaction.created_at,
@@ -93,6 +95,7 @@ def create_new_transaction(
         category_name=new_transaction.category.name,
         type=new_transaction.type,
         amount=abs(new_transaction.amount),
+        running_balance=new_transaction.running_balance, # alterei aqui
         transaction_date=new_transaction.transaction_date,
         description=new_transaction.description,
         created_at=new_transaction.created_at,
@@ -125,6 +128,7 @@ def update_existing_transaction(
         category_name=updated_transaction.category.name,
         type=updated_transaction.type,
         amount=abs(updated_transaction.amount),
+        running_balance=updated_transaction.running_balance, # alterei aqui
         transaction_date=updated_transaction.transaction_date,
         description=updated_transaction.description,
         created_at=updated_transaction.created_at,

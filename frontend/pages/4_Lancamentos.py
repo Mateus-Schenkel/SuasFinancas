@@ -111,25 +111,26 @@ if not transactions:
     st.stop()
 
 # Cabeçalho
-h1, h2, h3, h4, h5, h6 = st.columns([2, 2, 2, 1.3, 1.3, 0.7])
+h1, h2, h3, h4, h5, h6, h7 = st.columns([2, 2, 2, 1.2, 1.2, 1.3, 0.7])
 h1.markdown("**Data**")
 h2.markdown("**Conta**")
 h3.markdown("**Categoria**")
 h4.markdown("**Entrada**")
 h5.markdown("**Saída**")
-h6.markdown("**Ações**")
+h6.markdown("**Saldo**")
+h7.markdown("**Ações**")
 
 st.divider()
 
 for t in transactions[:50]:
     with st.container(border=True):
-        c1, c2, c3, c4, c5, c6 = st.columns([2, 2, 2, 1.3, 1.3, 0.7])
+        c1, c2, c3, c4, c5, c6, c7 = st.columns([2, 2, 2, 1.2, 1.2, 1.3, 0.7])
 
         c1.write(str(t["transaction_date"]))
         c2.write(t.get("account_name", f"Conta #{t.get('account_id')}"))
         c3.write(t.get("category_name", f"Categoria #{t.get('category_id')}"))
 
-        # separa entrada/saída
+        # separa entrada/saída (amount costuma vir positivo)
         if t.get("type") == "income":
             c4.write(f"R$ {t['amount']}")
             c5.write("—")
@@ -137,7 +138,11 @@ for t in transactions[:50]:
             c4.write("—")
             c5.write(f"R$ {t['amount']}")
 
-        if c6.button("🗑️", key=f"del_tx_{t['id']}"):
+        # NOVO: saldo consolidado após a transação (vem do backend)
+        rb = t.get("running_balance")
+        c6.write(f"R$ {rb}" if rb is not None else "—")
+
+        if c7.button("🗑️", key=f"del_tx_{t['id']}"):
             try:
                 api_delete(f"/transactions/{t['id']}")
                 st.success("Removido.")

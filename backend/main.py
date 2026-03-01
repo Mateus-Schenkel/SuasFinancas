@@ -10,7 +10,7 @@ from backend.routers.category_router import router as category_router
 from backend.routers.transactions_router import router as transaction_router
 from backend.routers.recurring_transactions_router import router as recurring_router
 from backend.routers.financial_goal_router import router as goal_router
-
+from backend.routers import dashboard_router
 
 # Criar tabelas
 Base.metadata.create_all(bind=engine)
@@ -27,3 +27,4 @@ app.include_router(category_router)
 app.include_router(transaction_router)
 app.include_router(recurring_router)
 app.include_router(goal_router)
+app.include_router(dashboard_router.router)
