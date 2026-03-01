@@ -73,8 +73,21 @@ def get_dashboard_kpis(db: Session, user_id: int, mes: int, ano: int) -> dict:
 
     saldo_atual = float(last_tx.running_balance) if (last_tx and last_tx.running_balance is not None) else 0.0
 
+    # saldo no fim do período selecionado (NOVO)
+    tx_fim = (
+        db.query(TransactionsModel)
+        .filter(TransactionsModel.user_id == user_id)
+        .filter(TransactionsModel.transaction_date <= dt_fim)
+        .order_by(TransactionsModel.transaction_date.desc(), TransactionsModel.id.desc())
+        .first()
+    )
+
+    saldo_fim_periodo = float(tx_fim.running_balance) if (tx_fim and tx_fim.running_balance is not None) else 0.0
+
     return {
         "saldo_atual": saldo_atual,
+        "saldo_fim_periodo": saldo_fim_periodo,
+        "data_fim_periodo": dt_fim,
         "receitas_mes": receitas_mes,
         "despesas_mes": despesas_mes,
         "economia_mes": economia_mes,
