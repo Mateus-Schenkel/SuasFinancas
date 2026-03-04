@@ -114,3 +114,12 @@ def register(name: str, email: str, password: str):
     if resp.status_code not in (200, 201):
         raise _raise_api_error(resp, data)
     return data
+
+def list_accounts():
+    return api_get("/accounts")
+
+def update_account(account_id: int, payload: dict):
+    return api_put(f"/accounts/{account_id}", payload)
+
+def delete_account(account_id: int):
+    return api_delete(f"/accounts/{account_id}")

@@ -153,6 +153,6 @@ def delete_existing_transaction(
             detail="Transaction not found",
         )
 
-    delete_transaction(db, transaction)
+    delete_transaction(db, transaction,current_user.id)
 
     return None

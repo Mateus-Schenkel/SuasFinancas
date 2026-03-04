@@ -1,22 +1,27 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from calendar import monthrange
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, case
 from sqlalchemy.orm import Session
 
 from backend.models import TransactionsModel
 
-def _month_date_range(ano: int, mes: int):
-    start = date(ano, mes, 1)
-    last_day = monthrange(ano, mes)[1]
-    end = date(ano, mes, last_day)
-    return start, end
+
+def _month_bounds(ano: int, mes: int):
+    dt_ini = date(ano, mes, 1)
+    dt_fim = date(ano, mes, monthrange(ano, mes)[1])
+    if mes == 12:
+        dt_next = date(ano + 1, 1, 1)
+    else:
+        dt_next = date(ano, mes + 1, 1)
+    return dt_ini, dt_fim, dt_next
 
 
 def get_dashboard_kpis(db: Session, user_id: int, mes: int, ano: int) -> dict:
-    dt_ini, dt_fim = _month_date_range(ano, mes)
+    dt_ini, dt_fim, dt_next = _month_bounds(ano, mes)
 
-    # 1) Receitas / despesas / maior despesa do mês
+    # KPIs do mês (intervalo: [dt_ini, dt_next) )
     result = (
         db.query(
             func.coalesce(
@@ -49,7 +54,7 @@ def get_dashboard_kpis(db: Session, user_id: int, mes: int, ano: int) -> dict:
         )
         .filter(TransactionsModel.user_id == user_id)
         .filter(TransactionsModel.transaction_date >= dt_ini)
-        .filter(TransactionsModel.transaction_date <= dt_fim)
+        .filter(TransactionsModel.transaction_date < dt_next)
         .one()
     )
 
@@ -60,34 +65,44 @@ def get_dashboard_kpis(db: Session, user_id: int, mes: int, ano: int) -> dict:
     economia_mes = receitas_mes - despesas_mes
     pct_economia = (economia_mes / receitas_mes * 100) if receitas_mes > 0 else 0.0
 
-    # 2) Saldo atual (opção A: último running_balance consolidado)
-    last_tx = (
+    # -----------------------------
+    # SALDO ATÉ HOJE (novo conceito de "saldo atual")
+    # -----------------------------
+    today_sp = datetime.now(ZoneInfo("America/Sao_Paulo")).date()
+    tomorrow_sp = today_sp + timedelta(days=1)
+
+    tx_ate_hoje = (
         db.query(TransactionsModel)
         .filter(TransactionsModel.user_id == user_id)
-        .order_by(
-            TransactionsModel.transaction_date.desc(),
-            TransactionsModel.id.desc()
-        )
-        .first()
-    )
-
-    saldo_atual = float(last_tx.running_balance) if (last_tx and last_tx.running_balance is not None) else 0.0
-
-    # saldo no fim do período selecionado (NOVO)
-    tx_fim = (
-        db.query(TransactionsModel)
-        .filter(TransactionsModel.user_id == user_id)
-        .filter(TransactionsModel.transaction_date <= dt_fim)
+        # "até hoje" => transaction_date < amanhã (inclui transações datadas de hoje)
+        .filter(TransactionsModel.transaction_date < tomorrow_sp)
         .order_by(TransactionsModel.transaction_date.desc(), TransactionsModel.id.desc())
         .first()
     )
+    saldo_ate_hoje = float(tx_ate_hoje.running_balance) if (tx_ate_hoje and tx_ate_hoje.running_balance is not None) else 0.0
 
+    # -----------------------------
+    # SALDO NO FIM DO PERÍODO SELECIONADO (fim do mês)
+    # -----------------------------
+    tx_fim = (
+        db.query(TransactionsModel)
+        .filter(TransactionsModel.user_id == user_id)
+        .filter(TransactionsModel.transaction_date < dt_next)
+        .order_by(TransactionsModel.transaction_date.desc(), TransactionsModel.id.desc())
+        .first()
+    )
     saldo_fim_periodo = float(tx_fim.running_balance) if (tx_fim and tx_fim.running_balance is not None) else 0.0
 
     return {
-        "saldo_atual": saldo_atual,
+        # novo: saldo "atual" até hoje
+        "saldo_ate_hoje": saldo_ate_hoje,
+        "data_ate_hoje": today_sp,
+
+        # continua existindo: fim do mês selecionado
         "saldo_fim_periodo": saldo_fim_periodo,
         "data_fim_periodo": dt_fim,
+
+        # KPIs do mês selecionado
         "receitas_mes": receitas_mes,
         "despesas_mes": despesas_mes,
         "economia_mes": economia_mes,
@@ -95,13 +110,9 @@ def get_dashboard_kpis(db: Session, user_id: int, mes: int, ano: int) -> dict:
         "maior_despesa": maior_despesa,
     }
 
+
 def get_dashboard_cashflow(db: Session, user_id: int, mes: int, ano: int) -> list[dict]:
-    """
-    Retorna a evolução diária do saldo consolidado (todas as contas),
-    pegando o último running_balance de cada dia dentro do mês/ano.
-    Formato: [{"data": date, "saldo": float}, ...]
-    """
-    dt_ini, dt_fim = _month_date_range(ano, mes)
+    dt_ini, dt_fim, dt_next = _month_bounds(ano, mes)
 
     rows = (
         db.query(
@@ -111,19 +122,30 @@ def get_dashboard_cashflow(db: Session, user_id: int, mes: int, ano: int) -> lis
         )
         .filter(TransactionsModel.user_id == user_id)
         .filter(TransactionsModel.transaction_date >= dt_ini)
-        .filter(TransactionsModel.transaction_date <= dt_fim)
+        .filter(TransactionsModel.transaction_date < dt_next)
         .order_by(TransactionsModel.transaction_date.asc(), TransactionsModel.id.asc())
         .all()
     )
 
     last_by_day: dict[date, float] = {}
-
     for tx_date, running_balance, _tx_id in rows:
-        if running_balance is None or tx_date is None:
+        if tx_date is None or running_balance is None:
             continue
-
-        # suporta Date ou DateTime
         d = tx_date.date() if isinstance(tx_date, datetime) else tx_date
-        last_by_day[d] = float(running_balance)  # sobrescreve => fica o último do dia
+        last_by_day[d] = float(running_balance)
 
-    return [{"data": d, "saldo": last_by_day[d]} for d in sorted(last_by_day)]
+    points = [{"data": d, "saldo": last_by_day[d]} for d in sorted(last_by_day)]
+
+    # Se o mês não teve transações, opcionalmente devolve 1 ponto no fim do mês
+    if not points:
+        tx_fim = (
+            db.query(TransactionsModel)
+            .filter(TransactionsModel.user_id == user_id)
+            .filter(TransactionsModel.transaction_date < dt_next)
+            .order_by(TransactionsModel.transaction_date.desc(), TransactionsModel.id.desc())
+            .first()
+        )
+        if tx_fim and tx_fim.running_balance is not None:
+            return [{"data": dt_fim, "saldo": float(tx_fim.running_balance)}]
+
+    return points

@@ -2,7 +2,7 @@ import streamlit as st
 from datetime import date
 from decimal import Decimal
 
-from api import api_get, api_post, api_delete
+from api import api_get, api_post, api_delete, api_put
 
 st.set_page_config(page_title="Lançamentos", page_icon="🧾", layout="wide")
 
@@ -12,8 +12,11 @@ if not st.session_state.get("token"):
     st.warning("Você precisa estar logado.")
     st.stop()
 
-st.title("🧾 Lançamentos")
+st.title("Lançamentos")
 
+if "edit_tx" not in st.session_state:
+    st.session_state.edit_tx = None
+    
 # carregar contas e categorias para selects
 try:
     accounts = api_get("/accounts/") or []
@@ -54,7 +57,7 @@ for c in categories:
 # Map id -> categoria (para descobrir tipo)
 cat_by_id = {c["id"]: c for c in categories}
 
-with st.expander("➕ Novo lançamento", expanded=True):
+with st.expander("+ Novo lançamento", expanded=True):
     col1, col2, col3 = st.columns(3)
 
     with col1:
@@ -104,7 +107,7 @@ except Exception as e:
     st.error(str(e))
     st.stop()
     
-st.subheader("📋 Últimos lançamentos")
+st.subheader("Últimos lançamentos")
 
 if not transactions:
     st.info("Nenhum lançamento ainda.")
@@ -142,10 +145,115 @@ for t in transactions[:50]:
         rb = t.get("running_balance")
         c6.write(f"R$ {rb}" if rb is not None else "—")
 
-        if c7.button("🗑️", key=f"del_tx_{t['id']}"):
+        # Ações: editar + deletar
+        a1, a2 = c7.columns(2)
+
+        if a1.button("✏️", key=f"edit_tx_{t['id']}", help="Editar lançamento"):
+            st.session_state.edit_tx = t
+            st.rerun()
+
+        if a2.button("🗑️", key=f"del_tx_{t['id']}", help="Deletar lançamento"):
             try:
                 api_delete(f"/transactions/{t['id']}")
                 st.success("Removido.")
                 st.rerun()
             except Exception as e:
                 st.error(str(e))
+
+def _find_label_by_id(options_map: dict, target_id):
+    for label, _id in options_map.items():
+        if _id == target_id:
+            return label
+    # fallback
+    return list(options_map.keys())[0] if options_map else None
+
+if st.session_state.edit_tx is not None:
+    t = st.session_state.edit_tx
+
+    # seus maps já existem no arquivo:
+    # acc_options: { "NomeConta": id }
+    # cat_options: { "NomeCategoria (tipo)": id }
+    # cat_by_id: { id: category_dict }
+    # TYPE_LABEL: { 'income': 'Receita', 'expense': 'Despesa' }
+    # (isso já aparece no seu código atual) :contentReference[oaicite:6]{index=6}
+
+    acc_labels = list(acc_options.keys())
+    cat_labels = list(cat_options.keys())
+
+    default_acc_label = _find_label_by_id(acc_options, t.get("account_id"))
+    default_cat_label = _find_label_by_id(cat_options, t.get("category_id"))
+
+    # Streamlit dialog se existir; se não, fallback expander
+    dialog = getattr(st, "dialog", None)
+
+    def _edit_form():
+        st.subheader(f"✏️ Editar lançamento #{t['id']}")
+
+        with st.form(f"edit_tx_form_{t['id']}"):
+            c1, c2 = st.columns(2)
+            with c1:
+                new_acc_label = st.selectbox(
+                    "Conta",
+                    acc_labels,
+                    index=acc_labels.index(default_acc_label) if default_acc_label in acc_labels else 0,
+                )
+            with c2:
+                new_cat_label = st.selectbox(
+                    "Categoria",
+                    cat_labels,
+                    index=cat_labels.index(default_cat_label) if default_cat_label in cat_labels else 0,
+                )
+
+            new_cat_id = cat_options[new_cat_label]
+            new_cat = cat_by_id.get(new_cat_id, {})
+            tx_type = new_cat.get("type", "income")
+            st.text_input("Tipo (automático pela categoria)", value=TYPE_LABEL.get(tx_type, tx_type), disabled=True)
+
+            # defaults
+            try:
+                default_amount = float(t.get("amount", 0))
+            except Exception:
+                default_amount = 0.0
+
+            try:
+                y, m, d = map(int, str(t.get("transaction_date")).split("-"))
+                default_date = date(y, m, d)
+            except Exception:
+                default_date = date.today()
+
+            amount = st.number_input("Valor", min_value=0.01, value=max(default_amount, 0.01), step=10.0)
+            tx_date = st.date_input("Data", value=default_date)
+            desc = st.text_input("Descrição", value=t.get("description") or "")
+
+            b1, b2 = st.columns(2)
+            salvar = b1.form_submit_button("Salvar")
+            cancelar = b2.form_submit_button("Cancelar")
+
+        if cancelar:
+            st.session_state.edit_tx = None
+            st.rerun()
+
+        if salvar:
+            try:
+                payload = {
+                    "account_id": acc_options[new_acc_label],
+                    "category_id": new_cat_id,
+                    "amount": str(Decimal(str(amount))),      # backend espera Decimal > 0 :contentReference[oaicite:7]{index=7}
+                    "transaction_date": tx_date.isoformat(), # backend espera date :contentReference[oaicite:8]{index=8}
+                    "description": desc or None,
+                }
+                api_put(f"/transactions/{t['id']}", payload)
+                st.success("Lançamento atualizado!")
+                st.session_state.edit_tx = None
+                st.rerun()
+            except Exception as e:
+                st.error(str(e))
+
+    if dialog:
+        @st.dialog("Editar lançamento")
+        def _dlg():
+            _edit_form()
+        _dlg()
+    else:
+        with st.expander("Editar lançamento", expanded=True):
+            _edit_form()

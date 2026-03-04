@@ -4,15 +4,11 @@ from sqlalchemy.orm import Session
 from backend.database import get_db
 from backend.models import UsersModel
 from backend.dependencies.auth import get_current_user
-
 from backend.schemas.dashboard_schema import DashboardKPIsResponse, DashboardCashflowPoint
 from backend.services.dashboard_service import get_dashboard_kpis, get_dashboard_cashflow
 
+router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
 
-router = APIRouter(
-    prefix="/dashboard",
-    tags=["Dashboard"]
-)
 
 @router.get("/kpis", response_model=DashboardKPIsResponse)
 def read_dashboard_kpis(

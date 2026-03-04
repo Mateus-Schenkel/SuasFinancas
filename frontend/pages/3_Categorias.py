@@ -10,9 +10,9 @@ if not st.session_state.get("token"):
     st.warning("Você precisa estar logado.")
     st.stop()
 
-st.title("🏷️ Categorias")
+st.title("Categorias")
 
-with st.expander("➕ Criar categoria", expanded=True):
+with st.expander("+ Criar categoria", expanded=True):
     col1, col2 = st.columns(2)
     with col1:
         name = st.text_input("Nome", placeholder="Ex: Salário, Aluguel, Mercado...")
@@ -36,7 +36,7 @@ except Exception as e:
     st.error(str(e))
     st.stop()
 
-st.subheader("📋 Suas categorias")
+st.subheader("Suas categorias")
 
 if not categories:
     st.info("Nenhuma categoria cadastrada ainda.")
