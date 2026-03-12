@@ -62,3 +62,38 @@ def update_category(db: Session, category: CategoriesModel, update_data):
 def delete_category(db: Session, category: CategoriesModel):
     db.delete(category)
     db.commit()
+
+DEFAULT_CATEGORIES = [
+    {"name": "Alimentação", "type": "expense"},
+    {"name": "Aluguel", "type": "expense"},
+    {"name": "Educação", "type": "expense"},
+    {"name": "Freelance", "type": "income"},
+    {"name": "Investimentos", "type": "income"},
+    {"name": "Lazer", "type": "expense"},
+    {"name": "Moradia", "type": "expense"},
+    {"name": "Outros Gastos", "type": "expense"},
+    {"name": "Outras Receitas", "type": "income"},
+    {"name": "Restaurante", "type": "expense"},
+    {"name": "Salário", "type": "income"},
+    {"name": "Saúde", "type": "expense"},
+    {"name": "Transferência Saída", "type": "expense"},
+    {"name": "Transferência Entrada", "type": "income"},
+    {"name": "Transporte", "type": "expense"},
+]
+
+def create_default_categories(db, user_id: int):
+    existing = db.query(CategoriesModel).filter(CategoriesModel.user_id == user_id).first()
+    if existing:
+        return
+
+    categories = [
+        CategoriesModel(
+            name=cat["name"],
+            type=cat["type"],
+            user_id=user_id
+        )
+        for cat in DEFAULT_CATEGORIES
+    ]
+
+    db.add_all(categories)
+    db.commit()

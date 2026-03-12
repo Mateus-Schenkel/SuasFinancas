@@ -1,9 +1,24 @@
 import streamlit as st
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from api import api_get, api_post, api_delete, api_put
 
+today_br = datetime.now(ZoneInfo("America/Sao_Paulo")).date() #ajuste data atual correta
+
+# formatar em valores em reais
+def format_brl(value):
+    if value is None:
+        return "—"
+    try:
+        value = float(value)
+        s = f"{value:,.2f}"
+        s = s.replace(",", "X").replace(".", ",").replace("X", ".")
+        return f"R$ {s}"
+    except Exception:
+        return "—"
+    
 st.set_page_config(page_title="Lançamentos", page_icon="🧾", layout="wide")
 
 TYPE_LABEL = {"income": "Entrada", "expense": "Saída"}
@@ -11,6 +26,20 @@ TYPE_LABEL = {"income": "Entrada", "expense": "Saída"}
 if not st.session_state.get("token"):
     st.warning("Você precisa estar logado.")
     st.stop()
+
+def go_to_login(message: str | None = None):
+    st.session_state.token = None
+    st.session_state.view = "login"
+    st.cache_data.clear()
+    if message:
+        st.session_state.flash = message
+    st.switch_page("1_Dashboard.py")
+
+with st.sidebar:
+    st.title("💰 SuasFinanças")
+    st.success("Logado")
+    if st.button("Sair"):
+        go_to_login("Você saiu da sua conta.")
 
 st.title("Lançamentos")
 
@@ -79,7 +108,7 @@ with st.expander("+ Novo lançamento", expanded=True):
     with col4:
         amount = st.number_input("Valor", min_value=0.00, step=10.0)
     with col5:
-        tx_date = st.date_input("Data", value=date.today())
+        tx_date = st.date_input("Data", value=today_br, format="DD/MM/YYYY")
 
     description = st.text_input("Descrição", placeholder="Opcional")
 
@@ -129,21 +158,22 @@ for t in transactions[:50]:
     with st.container(border=True):
         c1, c2, c3, c4, c5, c6, c7 = st.columns([2, 2, 2, 1.2, 1.2, 1.3, 0.7])
 
-        c1.write(str(t["transaction_date"]))
+        data_formatada = datetime.strptime(str(t["transaction_date"]), "%Y-%m-%d").strftime("%d/%m/%Y")
+        c1.write(data_formatada)
         c2.write(t.get("account_name", f"Conta #{t.get('account_id')}"))
         c3.write(t.get("category_name", f"Categoria #{t.get('category_id')}"))
 
         # separa entrada/saída (amount costuma vir positivo)
         if t.get("type") == "income":
-            c4.write(f"R$ {t['amount']}")
+            c4.write(format_brl(t.get("amount")))
             c5.write("—")
         else:
             c4.write("—")
-            c5.write(f"R$ {t['amount']}")
+            c5.write(format_brl(t.get("amount")))
 
-        # NOVO: saldo consolidado após a transação (vem do backend)
+        # saldo consolidado após a transação
         rb = t.get("running_balance")
-        c6.write(f"R$ {rb}" if rb is not None else "—")
+        c6.write(format_brl(rb))
 
         # Ações: editar + deletar
         a1, a2 = c7.columns(2)
@@ -219,10 +249,10 @@ if st.session_state.edit_tx is not None:
                 y, m, d = map(int, str(t.get("transaction_date")).split("-"))
                 default_date = date(y, m, d)
             except Exception:
-                default_date = date.today()
+                default_date = today_br()
 
             amount = st.number_input("Valor", min_value=0.01, value=max(default_amount, 0.01), step=10.0)
-            tx_date = st.date_input("Data", value=default_date)
+            tx_date = st.date_input("Data", value=default_date, format="DD/MM/YYYY")
             desc = st.text_input("Descrição", value=t.get("description") or "")
 
             b1, b2 = st.columns(2)

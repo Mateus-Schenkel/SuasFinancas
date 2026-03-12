@@ -1,15 +1,40 @@
 import streamlit as st
 from decimal import Decimal
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from api import api_get, api_post, api_delete, api_put
 
-from datetime import date
-
+def format_brl(value):
+    if value is None:
+        return "—"
+    try:
+        value = float(value)
+        s = f"{value:,.2f}"
+        s = s.replace(",", "X").replace(".", ",").replace("X", ".")
+        return f"R$ {s}"
+    except Exception:
+        return "—"
+    
 st.set_page_config(page_title="Contas", page_icon="🏦", layout="wide")
 
 if not st.session_state.get("token"):
     st.warning("Você precisa estar logado.")
     st.stop()
+
+def go_to_login(message: str | None = None):
+    st.session_state.token = None
+    st.session_state.view = "login"
+    st.cache_data.clear()
+    if message:
+        st.session_state.flash = message
+    st.switch_page("1_Dashboard.py")
+    
+with st.sidebar:
+    st.title("💰 SuasFinanças")
+    st.success("Logado")
+    if st.button("Sair"):
+        go_to_login("Você saiu da sua conta.")
 
 st.title("Contas")
 
@@ -26,7 +51,12 @@ with st.expander("+ Criar nova conta", expanded=True):
             placeholder=""
         )
     with col3:
-        initial_balance = st.number_input("Saldo inicial", min_value=0.0, step=10.0)
+        initial_balance = st.number_input(
+            "Saldo inicial",
+            min_value=0.0,
+            step=10.0,
+            format="%.2f"
+        )
 
     if st.button("Criar conta"):
         try:
@@ -81,11 +111,18 @@ with st.expander("⇄ Transferir entre contas", expanded=False):
                 default_to_idx = 1 if len(acc_labels) > 1 else 0
                 to_acc = st.selectbox("Conta destino", acc_labels, index=default_to_idx)
             with c3:
-                amount = st.number_input("Valor", min_value=0.01, value=0.01, step=10.0)
+                amount = st.number_input(
+                "Valor",
+                min_value=0.01,
+                value=0.01,
+                step=10.0,
+                format="%.2f"
+            )
 
             c4, c5 = st.columns(2)
             with c4:
-                tx_date = st.date_input("Data", value=date.today())
+                today_br = datetime.now(ZoneInfo("America/Sao_Paulo")).date()
+                tx_date = st.date_input("Data", value=today_br, format="DD/MM/YYYY")
             with c5:
                 desc = st.text_input("Descrição (opcional)", value="Transferência entre contas")
 
@@ -142,8 +179,7 @@ for acc in accounts:
 
         col1.write(f"**{acc['name']}**")
         col2.write(f"Tipo: {acc['type']}")
-        col3.write(f"Saldo atual: **R$ {acc.get('current_balance', 0)}**")
-
+        col3.write(f"Saldo atual: **{format_brl(acc.get('current_balance', 0))}**")
         # Botões lado a lado dentro do col4: EDITAR (esquerda) e DELETAR (direita)
         b1, b2 = col4.columns(2)
 

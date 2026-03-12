@@ -26,5 +26,3 @@ class UsersModel(Base):
     accounts = relationship("AccountModel", back_populates="user", cascade="all, delete-orphan")
     transactions = relationship("TransactionsModel", back_populates="user", cascade="all, delete-orphan")
     categories = relationship("CategoriesModel", back_populates="user", cascade="all, delete-orphan")
-    financial_goals = relationship("FinancialGoalsModel", back_populates="user", cascade="all, delete-orphan")
-    recurring_transactions = relationship("RecurringTransactionsModel", back_populates="user", cascade="all, delete-orphan")

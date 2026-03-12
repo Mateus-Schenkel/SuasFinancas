@@ -1,6 +1,8 @@
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from decimal import Decimal
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from backend.models import AccountModel, TransactionsModel
 
@@ -50,9 +52,14 @@ def delete_account(db: Session, account: AccountModel):
     db.commit()
 
 def calculate_account_balance(db: Session, account: AccountModel):
+    today = datetime.now(ZoneInfo("America/Sao_Paulo")).date()
+
     transactions_total = (
         db.query(func.coalesce(func.sum(TransactionsModel.amount), 0))
-        .filter(TransactionsModel.account_id == account.id)
+        .filter(
+            TransactionsModel.account_id == account.id,
+            TransactionsModel.transaction_date <= today,
+        )
         .scalar()
     )
 

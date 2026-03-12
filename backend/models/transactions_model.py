@@ -18,9 +18,6 @@ class TransactionsModel(Base):
     category_id = Column(
         Integer, ForeignKey("categories.id", ondelete="CASCADE"), nullable=False,
     )
-    goal_id = Column(
-        Integer, ForeignKey("financial_goals.id", ondelete="SET NULL"), nullable=True,
-    )
     type = Column(String, nullable=False)
     amount = Column(Numeric(12, 2), nullable=False)
     running_balance = Column(Numeric(12, 2), nullable=False, default=Decimal("0.00"),
@@ -32,7 +29,6 @@ class TransactionsModel(Base):
 
     user = relationship("UsersModel", back_populates="transactions")
     category = relationship("CategoriesModel")
-    goal = relationship("FinancialGoalsModel")
     account = relationship("AccountModel", back_populates="transactions")
     
     __table_args__ = (

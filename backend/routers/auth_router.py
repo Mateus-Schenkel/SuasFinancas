@@ -38,7 +38,13 @@ def verify_email(token: str, db: Session = Depends(get_db)):
 def login(user: UserLogin, db: Session = Depends(get_db)):
     authenticated_user = authenticate_user(db, user.email, user.password)
     token = create_access_token(authenticated_user.id)
-    return {"access_token": token, "token_type": "bearer"}
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "name": authenticated_user.name,
+        "email": authenticated_user.email,
+        "id": authenticated_user.id,
+    }
 
 @router.post("/forgot-password", status_code=200)
 def forgot_password(data: ForgotPasswordSchema, db: Session = Depends(get_db)):

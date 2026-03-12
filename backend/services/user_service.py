@@ -3,6 +3,7 @@ from fastapi import HTTPException, status
 
 from backend.models import UsersModel
 from backend.services.auth_service import hash_password
+from backend.services.category_service import create_default_categories
 
 def get_user_by_id(db: Session, user_id: int):
     return db.query(UsersModel).filter(
@@ -32,6 +33,8 @@ def create_user(db: Session, user_data):
     db.add(new_user)
     db.commit()
     db.refresh(new_user)
+
+    create_default_categories(db, new_user.id)
 
     return new_user
 

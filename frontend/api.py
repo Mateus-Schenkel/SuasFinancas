@@ -115,6 +115,39 @@ def register(name: str, email: str, password: str):
         raise _raise_api_error(resp, data)
     return data
 
+def forgot_password(email: str):
+    resp = requests.post(
+        f"{API_BASE_URL}/auth/forgot-password",
+        json={"email": email},
+        timeout=10,
+    )
+    data = safe_json(resp)
+    if resp.status_code != 200:
+        raise _raise_api_error(resp, data)
+    return data
+
+
+def reset_password(token: str, new_password: str):
+    resp = requests.post(
+        f"{API_BASE_URL}/auth/reset-password",
+        json={"token": token, "new_password": new_password},
+        timeout=10,
+    )
+    data = safe_json(resp)
+    if resp.status_code != 200:
+        raise _raise_api_error(resp, data)
+    return data
+
+
+def fetch_kpis(mes: int, ano: int):
+    # usa o token do session_state via _auth_headers()
+    return api_get("/dashboard/kpis", params={"mes": mes, "ano": ano})
+
+
+def fetch_cashflow(mes: int, ano: int):
+    return api_get("/dashboard/cashflow", params={"mes": mes, "ano": ano})
+
+#Cadastro Contas
 def list_accounts():
     return api_get("/accounts")
 
@@ -123,3 +156,15 @@ def update_account(account_id: int, payload: dict):
 
 def delete_account(account_id: int):
     return api_delete(f"/accounts/{account_id}")
+
+#Deletar Usuário
+def delete_me():
+    # endpoint do seu router: DELETE /users/me (retorna 204)
+    return api_delete("/users/me")
+
+# Essas funções usam o token automaticamente via _auth_headers()
+def get_me():
+    return api_get("/users/me")
+
+def update_me(payload: dict):
+    return api_put("/users/me", payload)

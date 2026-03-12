@@ -10,6 +10,20 @@ if not st.session_state.get("token"):
     st.warning("Você precisa estar logado.")
     st.stop()
 
+def go_to_login(message: str | None = None):
+    st.session_state.token = None
+    st.session_state.view = "login"
+    st.cache_data.clear()
+    if message:
+        st.session_state.flash = message
+    st.switch_page("1_Dashboard.py")
+    
+with st.sidebar:
+    st.title("💰 SuasFinanças")
+    st.success("Logado")
+    if st.button("Sair"):
+        go_to_login("Você saiu da sua conta.")
+        
 st.title("Categorias")
 
 with st.expander("+ Criar categoria", expanded=True):
