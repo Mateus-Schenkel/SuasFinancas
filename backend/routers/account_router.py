@@ -9,6 +9,7 @@ from backend.schemas.account_schema import (
     AccountCreate,
     AccountUpdate,
     AccountResponse,
+    AccountTransferCreate
 )
 from backend.services.account_service import (
     get_accounts_by_user,
@@ -17,9 +18,9 @@ from backend.services.account_service import (
     update_account,
     delete_account,
     calculate_account_balance,
+    transfer_between_accounts
 )
 from backend.dependencies.auth import get_current_user
-
 
 router = APIRouter(
     prefix="/accounts",
@@ -137,3 +138,23 @@ def delete_existing_account(
     delete_account(db, account)
 
     return None
+
+@router.post("/transfer")
+def create_transfer(
+    payload: AccountTransferCreate,
+    db: Session = Depends(get_db),
+    current_user = Depends(get_current_user),
+):
+    try:
+        result = transfer_between_accounts(
+            db=db,
+            user_id=current_user.id,
+            from_account_id=payload.from_account_id,
+            to_account_id=payload.to_account_id,
+            amount=payload.amount,
+            transaction_date=payload.transaction_date,
+            description=payload.description,
+        )
+        return result
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))

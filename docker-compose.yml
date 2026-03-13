@@ -6,19 +6,18 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     environment:
-      POSTGRES_DB: mydatabase
-      POSTGRES_USER: user
-      POSTGRES_PASSWORD: password
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U user -d mydatabase"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 5
     networks:
       - mynetwork
-    # opcional:
     # ports:
-    #   - "5432:5432"
+    #   - "${POSTGRES_PORT}:5432"
 
   backend:
     build:
@@ -27,13 +26,18 @@ services:
     volumes:
       - ./backend:/app/backend
     environment:
-      DATABASE_URL: postgresql+psycopg://user:password@postgres:5432/mydatabase
-      SMTP_HOST: mailhog
-      SMTP_PORT: 1025
-      EMAIL_FROM: no-reply@suasfinancas.local
-      PUBLIC_BACKEND_URL: http://localhost:8000
+      DATABASE_URL: ${DATABASE_URL}
+      SMTP_HOST: ${SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT}
+      EMAIL_FROM: ${EMAIL_FROM}
+      PUBLIC_BACKEND_URL: ${PUBLIC_BACKEND_URL}
+      SECRET_KEY: ${SECRET_KEY}
+      ALGORITHM: ${ALGORITHM}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES}
+      APP_ENV: ${APP_ENV}
+      DEBUG: ${DEBUG}
     ports:
-      - "8000:8000"
+      - "${BACKEND_PORT}:8000"
     depends_on:
       postgres:
         condition: service_healthy
@@ -41,15 +45,15 @@ services:
       - mynetwork
 
   frontend:
-    environment:
-      API_BASE_URL: http://backend:8000
     build:
       context: ./frontend
       dockerfile: Dockerfile
+    environment:
+      API_BASE_URL: ${API_BASE_URL}
     volumes:
       - ./frontend:/app
     ports:
-      - "8501:8501"
+      - "${FRONTEND_PORT}:8501"
     depends_on:
       - backend
     networks:

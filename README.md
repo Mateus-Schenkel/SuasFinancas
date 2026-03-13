@@ -83,3 +83,6 @@ O projeto é dividido em duas partes:
 ```bash
 git clone <URL_DO_REPOSITORIO>
 cd <PASTA_DO_PROJETO>
+
+#criar .env já com o exemplo
+cp .env.example .env

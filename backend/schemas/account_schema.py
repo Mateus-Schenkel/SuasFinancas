@@ -3,6 +3,7 @@ from decimal import Decimal
 from enum import Enum
 from datetime import datetime
 from typing import Optional
+from datetime import date
 
 # Enum de tipo de conta
 class AccountType(str, Enum):
@@ -35,3 +36,10 @@ class AccountResponse(AccountBase):
 
     class Config:
         from_attributes = True
+
+class AccountTransferCreate(BaseModel):
+    from_account_id: int
+    to_account_id: int
+    amount: Decimal = Field(gt=0)
+    transaction_date: date
+    description: str | None = "Transferência entre contas"
