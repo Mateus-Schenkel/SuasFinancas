@@ -23,6 +23,7 @@ pandas = ">=2.2,<3"
 streamlit = "^1.54.0"
 bcrypt = "<4"
 plotly = "^6.5.2"
+python-multipart = "^0.0.22"
 
 
 [build-system]
