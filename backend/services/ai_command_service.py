@@ -16,6 +16,17 @@ from backend.services.transactions_service import create_transaction
 from backend.services.category_service import create_category
 from backend.services.account_service import transfer_between_accounts
 
+from backend.services.ai.conversation_memory_service import (
+    append_message,
+    expire_old_conversations,
+    get_or_create_active_conversation,
+    get_recent_messages,
+    mark_conversation_completed,
+    serialize_conversation,
+    serialize_message,
+    update_conversation_state,
+)
+
 
 def _normalize_text(value: str) -> str:
     return (value or "").strip().lower()
@@ -37,12 +48,10 @@ def _find_account_by_name(db: Session, user_id: int, account_name: str) -> Accou
 
     target = _normalize_text(account_name)
 
-    # match exato primeiro
     for acc in accounts:
         if _normalize_text(acc.name) == target:
             return acc
 
-    # match parcial depois
     for acc in accounts:
         if target in _normalize_text(acc.name):
             return acc
@@ -67,12 +76,10 @@ def _find_category_by_name(
     categories = query.all()
     target = _normalize_text(category_name)
 
-    # match exato primeiro
     for cat in categories:
         if _normalize_text(cat.name) == target:
             return cat
 
-    # match parcial depois
     for cat in categories:
         if target in _normalize_text(cat.name):
             return cat
@@ -231,20 +238,87 @@ def _execute_transfer_between_accounts(db: Session, user_id: int, arguments: dic
     }
 
 
-def execute_ai_command(db: Session, user_id: int, user_text: str) -> dict:
-    interpreted = interpret_user_command(user_text)
+def _build_conversation_state_payload(conversation) -> dict:
+    return {
+        "id": conversation.id,
+        "status": conversation.status,
+        "current_intent": conversation.current_intent,
+        "collected_data": conversation.collected_data or {},
+        "missing_fields": conversation.missing_fields or [],
+        "awaiting_confirmation": conversation.awaiting_confirmation,
+        "last_user_message": conversation.last_user_message,
+    }
 
-    if not interpreted["used_tool"]:
+
+def _build_recent_messages_payload(messages: list) -> list[dict]:
+    return [
+        {
+            "role": msg.role,
+            "content": msg.content,
+        }
+        for msg in messages
+    ]
+
+
+def execute_ai_command(db: Session, user_id: int, user_text: str) -> dict:
+    expire_old_conversations(db)
+
+    conversation = get_or_create_active_conversation(db, user_id)
+
+    append_message(
+        db=db,
+        conversation_id=conversation.id,
+        role="user",
+        content=user_text,
+    )
+
+    recent_messages = get_recent_messages(
+        db=db,
+        conversation_id=conversation.id,
+        limit=10,
+    )
+
+    interpreted = interpret_user_command(
+        user_text=user_text,
+        conversation_state=_build_conversation_state_payload(conversation),
+        recent_messages=_build_recent_messages_payload(recent_messages),
+    )
+
+    if not interpreted.get("used_tool"):
+        assistant_message = interpreted.get("reply_to_user") or "Não foi possível interpretar o comando."
+
+        append_message(
+            db=db,
+            conversation_id=conversation.id,
+            role="assistant",
+            content=assistant_message,
+        )
+
+        update_conversation_state(
+            db=db,
+            conversation_id=conversation.id,
+            current_intent=interpreted.get("intent"),
+            collected_data=interpreted.get("collected_data", {}),
+            missing_fields=interpreted.get("missing_fields", []),
+            awaiting_confirmation=interpreted.get("awaiting_confirmation", False),
+            last_user_message=user_text,
+        )
+
         return {
             "success": False,
             "action": None,
             "transcript": user_text,
-            "message": interpreted["message"],
-            "data": None,
+            "message": assistant_message,
+            "data": {
+                "conversation": serialize_conversation(conversation),
+                "recent_messages": [serialize_message(msg) for msg in recent_messages],
+                "interpreted": interpreted,
+            },
+            "conversation_id": conversation.id,
         }
 
-    tool_name = interpreted["tool_name"]
-    arguments = interpreted["tool_arguments"] or {}
+    tool_name = interpreted.get("tool_name")
+    arguments = interpreted.get("tool_arguments") or {}
 
     if "transaction_date" in arguments and not arguments["transaction_date"]:
         arguments["transaction_date"] = _today_iso()
@@ -263,6 +337,27 @@ def execute_ai_command(db: Session, user_id: int, user_text: str) -> dict:
         "name": tool_name,
         "arguments": arguments,
     }
+    result["conversation_id"] = conversation.id
+
+    append_message(
+        db=db,
+        conversation_id=conversation.id,
+        role="assistant",
+        content=result["message"],
+    )
+
+    update_conversation_state(
+        db=db,
+        conversation_id=conversation.id,
+        current_intent=interpreted.get("intent") or tool_name,
+        collected_data=arguments,
+        missing_fields=[],
+        awaiting_confirmation=False,
+        last_user_message=user_text,
+    )
+
+    if result.get("success"):
+        mark_conversation_completed(db, conversation.id)
 
     return result
 
