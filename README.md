@@ -81,8 +81,8 @@ O projeto é dividido em duas partes:
 
 ### 2) Clonar o repositório
 ```bash
-git clone <URL_DO_REPOSITORIO>
-cd <PASTA_DO_PROJETO>
+git clone <https://github.com/Mateus-Schenkel/SuasFinancas.git>
+cd <SuasFInanças>
 
 #criar .env já com o exemplo
 cp .env.example .env
